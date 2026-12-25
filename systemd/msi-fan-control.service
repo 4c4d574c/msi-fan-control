@@ -1,0 +1,18 @@
+[Unit]
+Description=MSI fan control daemon (MS-15M2)
+Documentation=file:///usr/local/share/doc/msi-fan-control/README.md
+After=systemd-modules-load.service local-fs.target
+Wants=systemd-modules-load.service
+RequiresMountsFor=/sys/kernel/debug
+
+[Service]
+Type=simple
+NotifyAccess=main
+WatchdogSec=30s
+ExecStart=/usr/local/bin/fand --config /etc/msi-fan-control/config.toml --state-dir /run/msi-fan-control
+ExecStopPost=/usr/local/bin/fanctl --state-dir /run/msi-fan-control restore-factory
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

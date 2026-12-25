@@ -1,0 +1,59 @@
+# msi-fan-control 配置
+# 适用机型：MSI Vector GP68HX 13VF（MS-15M2，EC 15M2IMS1.x）
+#
+# 三种预设类型（mode）：
+#   mode = "auto"     原厂状态：原厂曲线 + fan_mode=auto + 原厂 shift
+#   mode = "curve"    EC 自主曲线：6 个转速点对应固定温度档 50,57,64,70,76,82°C，
+#                     100°C 档固定 100%；EC 按温度取"上一档"（不插值，响应较慢）
+#   mode = "dynamic"  用户态闭环：daemon 每秒读取 CPU/GPU 温度，按 cpu_points/gpu_points
+#                     折线线性插值算出左右风扇目标占空比，写入 EC 速度表
+#                     - CPU 温度 = max(EC 0x68, coretemp 最高核心温度)
+#                     - GPU 温度 = EC 0x80
+#                     - 写入 6 档平坦目标占空比 + 100°C 档固定 100%（EC 侧独立超温兜底）
+#                     - 兜底：CPU 温度 >= 95°C 或 GPU 温度 >= 90°C 时对应风扇强制 100%
+#                     - deadband：目标变化不超过该百分比时保持当前值（默认 2）
+#
+# shift 说明（可选；不写则使用启动时快照的原厂 shift 值）：
+#   "extreme"  = 0xC4  解锁风扇转速上限（实测可到 ~5850 RPM），同时改变 CPU/GPU 功耗档
+#   "balanced" = 0xC1  本机当前档，风扇上限 ~3700 RPM
+#   "eco"      = 0xC2
+#   也可直接写十六进制字节，如 "0xC0"
+
+# 插电/电池时自动切换预设；false 则关闭（只能手动切换）
+auto_switch = true
+ac_profile = "smart"
+battery_profile = "quiet"
+
+[profiles.auto]
+# 原厂状态：原厂曲线 + fan_mode=auto + 原厂 shift
+mode = "auto"
+
+[profiles.smart]
+# 动态闭环：低温安静、高温自动提速，左右风扇分别跟随 CPU / GPU 温度
+shift = "extreme"
+deadband = 2
+# [温度 °C, 转速 %]，温度严格递增、转速非递减、最后一点必须 100%
+cpu_points = [[45, 0], [55, 20], [65, 40], [75, 60], [85, 85], [92, 100]]
+gpu_points = [[45, 0], [55, 20], [65, 40], [75, 60], [85, 85], [90, 100]]
+
+[profiles.quiet]
+# EC 曲线预设：低转速静音；不写 shift（上限保持 ~3700 RPM，但安静区间足够低）
+cpu = [0, 0, 20, 35, 55, 80]
+gpu = [0, 0, 20, 35, 55, 80]
+
+[profiles.balanced]
+# EC 曲线预设：日常平衡；不写 shift
+cpu = [25, 35, 45, 55, 70, 90]
+gpu = [20, 30, 40, 55, 70, 90]
+
+[profiles.performance]
+# EC 曲线预设：较高转速 + 解锁转速上限（注意会改变 CPU/GPU 功耗档）
+cpu = [35, 45, 55, 70, 85, 100]
+gpu = [30, 45, 60, 75, 90, 100]
+shift = "extreme"
+
+[profiles.full]
+# 全速
+cpu = [100, 100, 100, 100, 100, 100]
+gpu = [100, 100, 100, 100, 100, 100]
+shift = "extreme"
